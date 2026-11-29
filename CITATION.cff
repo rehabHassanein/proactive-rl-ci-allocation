@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software or dataset, please cite it as below."
+type: software
+title: "Proactive RL Resource Allocation for GitLab CI/CD on Kubernetes"
+authors:
+  - family-names: Hassanein
+    given-names: Rehab
+    email: rehab.s.hassanein@gmail.com
+version: 1.0.0
+date-released: 2026-11-29
+doi: 10.5281/zenodo.24658700
+repository-code: https://github.com/rehabHassanein/proactive-rl-ci-allocation
+license: MIT
+keywords:
+  - reinforcement learning
+  - kubernetes
+  - ci/cd
+  - resource allocation
+  - admission control
+  - gitlab runner
