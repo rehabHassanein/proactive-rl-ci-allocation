@@ -1,0 +1,36 @@
+{
+  "continuous_cols": [
+    "historical_p95_memory",
+    "historical_mean_cpu"
+  ],
+  "feature_mean": [
+    812746132.0347824,
+    0.18538396118012423
+  ],
+  "feature_std": [
+    1821012740.4419193,
+    0.09023941018399108
+  ],
+  "embedding_dim": 8,
+  "vocab_size": 24,
+  "action_scaling": {
+    "kind": "log",
+    "low": -1.0,
+    "high": 1.0,
+    "cpu_range": [
+      0.1,
+      8.0
+    ],
+    "memory_gi_range": [
+      0.125,
+      24.0
+    ]
+  },
+  "chosen_config": {
+    "tag": "S5_beta08_t085",
+    "alpha": 0.4,
+    "beta": 0.8,
+    "gamma": 0.2,
+    "target_utilization": 0.85
+  }
+}

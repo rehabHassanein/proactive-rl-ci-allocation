@@ -1,0 +1,14 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/resource-webhook:rl'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/resource-webhook:latest'
+      - '.'
+images:
+  - 'gcr.io/$PROJECT_ID/resource-webhook:rl'
+  - 'gcr.io/$PROJECT_ID/resource-webhook:latest'
+timeout: '1200s'

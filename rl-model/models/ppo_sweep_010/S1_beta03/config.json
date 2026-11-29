@@ -1,0 +1,6 @@
+{
+  "alpha": 0.5,
+  "beta": 0.3,
+  "gamma": 0.2,
+  "target_utilization": 0.75
+}

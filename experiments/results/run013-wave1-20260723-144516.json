@@ -1,0 +1,19 @@
+{
+  "label": "run013-wave1",
+  "project": "rehabh/gitlab-ci-research/projectb",
+  "project_id": 81863529,
+  "ref": "main",
+  "count": 1,
+  "interval_seconds": 20,
+  "started_at": "2026-07-23T14:39:09.216804Z",
+  "ended_at": "2026-07-23T14:45:16.282655Z",
+  "pipelines": [
+    {
+      "id": 2700628345,
+      "web_url": "https://gitlab.com/rehabh/gitlab-ci-research/projectb/-/pipelines/2700628345",
+      "status": "failed",
+      "duration": 352,
+      "finished_at": "2026-07-23T14:45:05.221Z"
+    }
+  ]
+}

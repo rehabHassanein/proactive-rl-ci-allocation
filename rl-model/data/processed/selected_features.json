@@ -1,0 +1,12 @@
+{
+  "features": [
+    "historical_run_count",
+    "historical_mean_duration",
+    "historical_p95_memory",
+    "historical_mean_memory_peak",
+    "historical_mean_cpu",
+    "historical_oomkill_rate",
+    "historical_success_rate"
+  ],
+  "selection_method": "importance > 0.05 on any reward term (train split only)"
+}

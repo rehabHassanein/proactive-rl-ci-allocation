@@ -1,0 +1,4 @@
+,n_jobs,median_duration_min,median_mem_util,median_cpu_util,n,success_rate,n_normal,normal_success_rate
+A (tag-based),20,4.375,0.016,0.067,23,0.8696,20,1.0
+B (heuristic),20,4.207,0.561,0.574,23,1.0,20,1.0
+C (RL),20,3.614,0.55,0.243,23,1.0,20,1.0

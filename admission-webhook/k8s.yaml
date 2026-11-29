@@ -1,0 +1,121 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+apiVersion: v1
+kind: Service
+metadata:
+  name: resource-webhook
+  namespace: gitlab-operator
+  labels:
+    app: resource-webhook
+spec:
+  ports:
+  - name: https
+    port: 443
+    targetPort: 8443
+  selector:
+    app: resource-webhook
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resource-webhook
+  namespace: gitlab-operator
+  labels:
+    app: resource-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: resource-webhook
+  template:
+    metadata:
+      labels:
+        app: resource-webhook
+    spec:
+      serviceAccountName: gitlab-operator
+      containers:
+      - name: resource-webhook
+        image: gcr.io/rhassanein-4f056fd9/resource-webhook:rl
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8443
+          name: https
+        env:
+        - name: WEBHOOK_PORT
+          value: "8443"
+        - name: TLS_CERT_PATH
+          value: /etc/webhook/certs/tls.crt
+        - name: TLS_KEY_PATH
+          value: /etc/webhook/certs/tls.key
+        - name: CSV_DATA_PATH
+          value: /data/job_observations.csv
+        - name: JOB_IDENTIFIER_STRATEGY
+          value: "job_name"  # Options: full_path, stage_path, job_name
+        - name: MIN_SAMPLES
+          value: "3"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /etc/webhook/certs
+          readOnly: true
+        - name: data
+          mountPath: /data
+        - name: config
+          mountPath: /config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8443
+            scheme: HTTPS
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8443
+            scheme: HTTPS
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: webhook-server-tls
+      - name: data
+        persistentVolumeClaim:
+          claimName: operator-data
+      - name: config
+        configMap:
+          name: experiment-config
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: resource-allocation-webhook
+webhooks:
+- name: resource-webhook.gitlab-operator.svc
+  admissionReviewVersions: ["v1", "v1beta1"]
+  clientConfig:
+    service:
+      name: resource-webhook
+      namespace: gitlab-operator
+      path: "/"
+    caBundle: ${CA_BUNDLE}
+  rules:
+  - operations: ["CREATE"]
+    apiGroups: [""]
+    apiVersions: ["v1"]
+    resources: ["pods"]
+    scope: "Namespaced"
+  namespaceSelector:
+    matchLabels:
+      webhook: enabled
+  failurePolicy: Ignore
+  sideEffects: None
+  timeoutSeconds: 10

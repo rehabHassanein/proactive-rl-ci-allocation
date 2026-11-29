@@ -1,0 +1,51 @@
+{
+  "continuous_cols": [
+    "historical_run_count",
+    "historical_mean_duration",
+    "historical_p95_memory",
+    "historical_mean_memory_peak",
+    "historical_mean_cpu",
+    "historical_oomkill_rate",
+    "historical_success_rate"
+  ],
+  "feature_mean": [
+    31.00388198757764,
+    178.15027217468943,
+    812746132.0347824,
+    450418378.71949756,
+    0.18538396118012423,
+    0.11855318245341614,
+    0.8598264759316769
+  ],
+  "feature_std": [
+    19.330258197033093,
+    78.58987936176804,
+    1821012740.4419193,
+    927574329.142971,
+    0.09023941018399108,
+    0.3033560509609676,
+    0.3232683232684749
+  ],
+  "embedding_dim": 8,
+  "vocab_size": 24,
+  "action_scaling": {
+    "kind": "log",
+    "low": -1.0,
+    "high": 1.0,
+    "cpu_range": [
+      0.1,
+      8.0
+    ],
+    "memory_gi_range": [
+      0.125,
+      24.0
+    ]
+  },
+  "chosen_config": {
+    "tag": "S4_beta08",
+    "alpha": 0.4,
+    "beta": 0.8,
+    "gamma": 0.2,
+    "target_utilization": 0.75
+  }
+}

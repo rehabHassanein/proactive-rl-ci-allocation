@@ -1,0 +1,26 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: experiment-config
+  namespace: gitlab-operator
+data:
+  # Active experiment condition. Determines:
+  #   - which allocation policy the admission webhook applies
+  #   - which value the operator records in the CSV `experiment_condition` column
+  # A = tag-based (webhook should be disabled at the namespace level)
+  # B = heuristic (p95 memory x 1.2, failure-aware scaling)
+  # C = RL (PPO model)
+  condition: C
+
+  # Run identifier - increment when starting a new experiment batch so
+  # observations are grouped by run in the CSV.
+  run_id: "003"
+
+  # Free-form notes describing the current run (for human reference only;
+  # not consumed by the operator or webhook).
+  notes: "RL: Intelligent multi-feature allocation"
+
+  # Convenience field used by the webhook to label allocation decisions
+  # (also exposed via /health). Should match `condition`.
+  webhook_policy: rl

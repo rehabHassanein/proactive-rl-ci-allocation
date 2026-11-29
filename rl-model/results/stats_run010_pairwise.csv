@@ -1,0 +1,13 @@
+metric,pair,n,test,p,p_bonf,median_diff,ci_lo,ci_hi,significant
+success rate,A vs B,23,untestable (3 non-tied jobs),-,-,0.0,-,-,no
+success rate,A vs C,-,(all ties),-,-,0.0,-,-,no
+success rate,B vs C,23,untestable (3 non-tied jobs),-,-,0.0,-,-,no
+memory utilisation,A vs B,23,Wilcoxon signed-rank,2.38e-07,2.86e-06,0.5794,0.5386,0.618,YES
+memory utilisation,A vs C,23,Wilcoxon signed-rank,1.19e-06,1.43e-05,0.3472,0.3153,0.3659,YES
+memory utilisation,B vs C,23,Wilcoxon signed-rank,4.77e-07,5.72e-06,-0.2138,-0.2861,-0.1902,YES
+CPU utilisation,A vs B,23,Wilcoxon signed-rank,2.38e-07,2.86e-06,0.5864,0.5668,0.5929,YES
+CPU utilisation,A vs C,23,Wilcoxon signed-rank,2.38e-07,2.86e-06,0.1777,0.1396,0.1881,YES
+CPU utilisation,B vs C,23,Wilcoxon signed-rank,2.38e-07,2.86e-06,-0.4022,-0.4172,-0.3801,YES
+duration (s),A vs B,23,paired t-test,2.45e-15,2.94e-14,88.3426,78.0123,104.2055,YES
+duration (s),A vs C,23,paired t-test,1.95e-10,2.34e-09,27.2433,19.4253,30.0054,YES
+duration (s),B vs C,23,paired t-test,1.95e-11,2.34e-10,-60.7585,-73.8063,-51.2152,YES

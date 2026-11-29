@@ -1,0 +1,396 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+# Experimental Pipeline: 20 Diverse CI/CD Jobs + OOM Tests
+# Purpose: Test resource allocation strategies (Tag-based, Heuristic, RL)
+# Configuration: Stages defined but all jobs run in parallel via needs: []
+
+stages:
+  - lint
+  - build
+  - test
+  - security
+  - deploy
+
+variables:
+  DEBIAN_FRONTEND: noninteractive
+
+# Install python3 before all scripts
+before_script:
+  - apt-get update -qq
+  - apt-get install -y -qq python3
+
+#############################################
+# LINT STAGE - XSMALL JOBS (Action 0)
+#############################################
+
+lint-code:
+  stage: lint
+  needs: []
+  tags:
+    - xsmall
+    - action-0
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Linting code ==="
+    - echo "Runner XSmall Action 0 1vCPU 2Gi"
+    - echo "Simulating lint check..."
+    - python3 -c "import time; time.sleep(30)"
+
+format-check:
+  stage: lint
+  needs: []
+  tags:
+    - xsmall
+    - action-0
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Format checking ==="
+    - echo "Runner XSmall Action 0 1vCPU 2Gi"
+    - python3 -c "import time; time.sleep(25)"
+
+#############################################
+# BUILD STAGE - Mixed sizes
+#############################################
+
+docker-build-small:
+  stage: build
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Docker build (small) ==="
+    - echo "Runner Small Action 1 2vCPU 4Gi"
+    - python3 -c "import time; time.sleep(120)"
+
+small-build:
+  stage: build
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Small component build ==="
+    - echo "Runner Small Action 1 2vCPU 4Gi"
+    - python3 -c "import time; time.sleep(100)"
+
+medium-build:
+  stage: build
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Medium build task ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(180)"
+
+web-asset-compile:
+  stage: build
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Web asset compilation ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(150)"
+
+progressive-growth:
+  stage: build
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Progressive build with memory growth ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(200)"
+
+full-build:
+  stage: build
+  needs: []
+  tags:
+    - large
+    - action-3
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Full build (large) ==="
+    - echo "Runner Large Action 3 4vCPU 8Gi"
+    - python3 -c "import time; time.sleep(240)"
+
+#############################################
+# TEST STAGE - Mixed sizes
+#############################################
+
+fast-unit-test:
+  stage: test
+  needs: []
+  tags:
+    - xsmall
+    - action-0
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Fast unit tests ==="
+    - echo "Runner XSmall Action 0 1vCPU 2Gi"
+    - python3 -c "import time; time.sleep(40)"
+
+unit-tests:
+  stage: test
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Unit tests ==="
+    - echo "Runner Small Action 1 2vCPU 4Gi"
+    - python3 -c "import time; time.sleep(120)"
+
+integration-tests:
+  stage: test
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Integration tests ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(180)"
+
+database-tests:
+  stage: test
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Database tests ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(160)"
+
+api-tests:
+  stage: test
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== API tests ==="
+    - echo "Runner Small Action 1 2vCPU 4Gi"
+    - python3 -c "import time; time.sleep(90)"
+
+e2e-tests-subset:
+  stage: test
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== E2E tests (subset) ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(200)"
+
+#############################################
+# SECURITY STAGE
+#############################################
+
+security-scan-light:
+  stage: security
+  needs: []
+  tags:
+    - xsmall
+    - action-0
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Light security scan ==="
+    - echo "Runner XSmall Action 0 1vCPU 2Gi"
+    - python3 -c "import time; time.sleep(80)"
+
+security-scan-full:
+  stage: security
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Full security scan ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(220)"
+
+#############################################
+# DEPLOY STAGE
+#############################################
+
+variable-workload:
+  stage: deploy
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Variable workload deployment ==="
+    - echo "Runner Small Action 1 2vCPU 4Gi"
+    - python3 -c "import time; time.sleep(100)"
+
+e2e-tests-full:
+  stage: deploy
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Full E2E tests ==="
+    - echo "Runner Medium Action 2 2vCPU 8Gi"
+    - python3 -c "import time; time.sleep(240)"
+
+performance-tests:
+  stage: deploy
+  needs: []
+  tags:
+    - large
+    - action-3
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Performance tests ==="
+    - echo "Runner Large Action 3 4vCPU 8Gi"
+    - python3 -c "import time; time.sleep(200)"
+
+stress-test:
+  stage: deploy
+  needs: []
+  tags:
+    - large
+    - action-3
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== Stress testing ==="
+    - echo "Runner Large Action 3 4vCPU 8Gi"
+    - python3 -c "import time; time.sleep(180)"
+
+#############################################
+# OOM TEST JOBS - Intentional failures
+#############################################
+
+oom-xsmall:
+  stage: test
+  needs: []
+  tags:
+    - xsmall
+    - action-0
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== OOM Test XSmall (1vCPU, 2Gi) - allocating 3Gi ==="
+    - |
+      python3 << 'PYEOF'
+      import time
+      data = []
+      try:
+          for i in range(30):
+              data.append(' ' * (100 * 1024 * 1024))
+              print(f'Allocated {(i+1)*100}MB')
+              time.sleep(1)
+      except MemoryError:
+          print('MemoryError caught')
+      PYEOF
+
+oom-small:
+  stage: test
+  needs: []
+  tags:
+    - small
+    - action-1
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== OOM Test Small (2vCPU, 4Gi) - allocating 5Gi ==="
+    - |
+      python3 << 'PYEOF'
+      import time
+      data = []
+      try:
+          for i in range(50):
+              data.append(' ' * (100 * 1024 * 1024))
+              print(f'Allocated {(i+1)*100}MB')
+              time.sleep(1)
+      except MemoryError:
+          print('MemoryError caught')
+      PYEOF
+
+oom-medium:
+  stage: test
+  needs: []
+  tags:
+    - medium
+    - action-2
+    - gke
+    - kubernetes
+    - ci-research
+  script:
+    - echo "=== OOM Test Medium (2vCPU, 8Gi) - allocating 10Gi ==="
+    - |
+      python3 << 'PYEOF'
+      import time
+      data = []
+      try:
+          for i in range(100):
+              data.append(' ' * (100 * 1024 * 1024))
+              print(f'Allocated {(i+1)*100}MB')
+              time.sleep(0.5)
+      except MemoryError:
+          print('MemoryError caught')
+      PYEOF

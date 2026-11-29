@@ -1,0 +1,106 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitlab-operator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gitlab-operator
+  namespace: gitlab-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gitlab-operator
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/status"]
+  verbs: ["get", "list", "watch", "patch"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["get", "list", "watch", "create", "patch"]
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: gitlab-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: gitlab-operator
+subjects:
+- kind: ServiceAccount
+  name: gitlab-operator
+  namespace: gitlab-operator
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: operator-data
+  namespace: gitlab-operator
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-operator
+  namespace: gitlab-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-operator
+  template:
+    metadata:
+      labels:
+        app: gitlab-operator
+    spec:
+      serviceAccountName: gitlab-operator
+      containers:
+      - name: operator
+        image: gcr.io/rhassanein-4f056fd9/gitlab-operator:experiment
+        imagePullPolicy: Always
+        env:
+        - name: DATA_DIR
+          value: "/data"
+        - name: WATCH_NAMESPACE
+          value: "gitlab-runner"
+        - name: GITLAB_API_URL
+          value: "https://gitlab.com/api/v4"
+        - name: GCP_PROJECT_ID
+          value: "rhassanein-4f056fd9"
+        - name: GITLAB_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-credentials
+              key: token
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: experiment-config
+          mountPath: /config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: operator-data
+      - name: experiment-config
+        configMap:
+          name: experiment-config

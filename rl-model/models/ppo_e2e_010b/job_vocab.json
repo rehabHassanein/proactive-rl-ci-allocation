@@ -1,0 +1,28 @@
+{
+  "name_to_index": {
+    "<unknown>": 0,
+    "api-tests": 1,
+    "database-tests": 2,
+    "docker-build-small": 3,
+    "e2e-tests-full": 4,
+    "e2e-tests-subset": 5,
+    "fast-unit-test": 6,
+    "format-check": 7,
+    "full-build": 8,
+    "integration-tests": 9,
+    "lint-code": 10,
+    "medium-build": 11,
+    "oom-medium": 12,
+    "oom-small": 13,
+    "oom-xsmall": 14,
+    "performance-tests": 15,
+    "progressive-growth": 16,
+    "security-scan-full": 17,
+    "security-scan-light": 18,
+    "small-build": 19,
+    "stress-test": 20,
+    "unit-tests": 21,
+    "variable-workload": 22,
+    "web-asset-compile": 23
+  }
+}

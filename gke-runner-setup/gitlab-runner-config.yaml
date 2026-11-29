@@ -1,0 +1,744 @@
+# Declaration: Developed with the assistance of generative AI under the author's direction; all outputs reviewed and validated by the author.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitlab-runner
+  labels:
+    # Required by admission-webhook/k8s.yaml's MutatingWebhookConfiguration
+    # namespaceSelector (webhook: enabled). Without this label, `kubectl apply`
+    # on this file's bare Namespace object will silently strip a label applied
+    # out-of-band by admission-webhook/deploy.sh, disabling the webhook for
+    # every pod created in this namespace with no error or log output.
+    webhook: enabled
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-runner-minio-secret
+  namespace: gitlab-runner
+type: Opaque
+stringData:
+  accesskey: "miniorunnercache"
+  secretkey: "miniorunnercache"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+  namespace: gitlab-runner
+spec:
+  serviceName: minio
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+      - name: minio
+        image: quay.io/minio/minio:latest
+        args: ["server", "/data", "--console-address", ":9001"]
+        env:
+        - name: MINIO_ROOT_USER
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-minio-secret
+              key: accesskey
+        - name: MINIO_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-minio-secret
+              key: secretkey
+        ports:
+        - containerPort: 9000
+        - containerPort: 9001
+        volumeMounts:
+        - name: minio-data
+          mountPath: /data
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+  volumeClaimTemplates:
+  - metadata:
+      name: minio-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 50Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: gitlab-runner
+spec:
+  selector:
+    app: minio
+  ports:
+  - name: api
+    port: 9000
+    targetPort: 9000
+  - name: console
+    port: 9001
+    targetPort: 9001
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitlab-runner-config
+  namespace: gitlab-runner
+data:
+  config.toml: |
+    concurrent = 300
+    check_interval = 0
+  patch-cache.py: |
+    import re
+    cfg = open('/etc/gitlab-runner/config.toml').read()
+    cache = (
+      '  [runners.cache]\n'
+      '    Type = "s3"\n'
+      '    Shared = true\n'
+      '    [runners.cache.s3]\n'
+      '      ServerAddress = "minio.gitlab-runner.svc.cluster.local:9000"\n'
+      '      AccessKey = "miniorunnercache"\n'
+      '      SecretKey = "miniorunnercache"\n'
+      '      BucketName = "runner-cache"\n'
+      '      Insecure = true\n'
+    )
+    cfg = re.sub(r'\[runners\.cache\].*?(?=\n\[\[|\Z)', cache, cfg, flags=re.DOTALL)
+    open('/etc/gitlab-runner/config.toml', 'w').write(cfg)
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-runner-tokens
+  namespace: gitlab-runner
+type: Opaque
+stringData:
+  token-xsmall: "glrt-nr6Mjc"
+  token-small: "glrt-cDilvBZ"
+  token-medium: "glrt-9FiwPY"
+  token-large: "glrt-Y1jwHZR"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-runner-secret-projecta
+  namespace: gitlab-runner
+type: Opaque
+stringData:
+  runner-registration-token: "glrt-UNU81K"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-runner-secret-oldgitlab
+  namespace: gitlab-runner
+type: Opaque
+stringData:
+  runner-registration-token: "glrt-n-Ws0Fa"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gitlab-runner
+  namespace: gitlab-runner
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gitlab-runner
+  namespace: gitlab-runner
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/exec", "pods/attach", "pods/log", "secrets", "configmaps"]
+  verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-runner
+  namespace: gitlab-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gitlab-runner
+subjects:
+- kind: ServiceAccount
+  name: gitlab-runner
+  namespace: gitlab-runner
+---
+# Action 0: XSmall (1 vCPU / 2Gi) - Lightweight tasks
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-xsmall
+  namespace: gitlab-runner
+  labels:
+    app: gitlab-runner
+    size: xsmall
+    action: "0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-xsmall
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-xsmall
+        runner-type: xsmall
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (XSmall: 1vCPU/2Gi)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner XSmall (Action 0: 1vCPU/2Gi) - Lightweight" \
+              --tag-list "gke,kubernetes,ci-research,xsmall,action-0" \
+              --request-concurrency "50" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "1" \
+              --kubernetes-pod-cpu-limit "1" \
+              --kubernetes-pod-memory-request "2Gi" \
+              --kubernetes-pod-memory-limit "2Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ubuntu:22.04"
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-tokens
+              key: token-xsmall
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
+---
+# Action 1: Small (2 vCPU / 4Gi) - Unit tests
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-small
+  namespace: gitlab-runner
+  labels:
+    app: gitlab-runner
+    size: small
+    action: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-small
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-small
+        runner-type: small
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (Small: 2vCPU/4Gi)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner Small (Action 1: 2vCPU/4Gi) - Unit Tests" \
+              --tag-list "gke,kubernetes,ci-research,small,action-1" \
+              --request-concurrency "50" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "2" \
+              --kubernetes-pod-cpu-limit "2" \
+              --kubernetes-pod-memory-request "4Gi" \
+              --kubernetes-pod-memory-limit "4Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ubuntu:22.04"
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-tokens
+              key: token-small
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
+---
+# Action 2: Medium (2 vCPU / 8Gi) - Integration tests
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-medium
+  namespace: gitlab-runner
+  labels:
+    app: gitlab-runner
+    size: medium
+    action: "2"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-medium
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-medium
+        runner-type: medium
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (Medium: 2vCPU/8Gi)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner Medium (Action 2: 2vCPU/8Gi) - Integration Tests" \
+              --tag-list "gke,kubernetes,ci-research,medium,action-2" \
+              --request-concurrency "50" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "2" \
+              --kubernetes-pod-cpu-limit "2" \
+              --kubernetes-pod-memory-request "8Gi" \
+              --kubernetes-pod-memory-limit "8Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ubuntu:22.04"
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-tokens
+              key: token-medium
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
+---
+# Action 3: Large (4 vCPU / 8Gi) - Compilation
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-large
+  namespace: gitlab-runner
+  labels:
+    app: gitlab-runner
+    size: large
+    action: "3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-large
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-large
+        runner-type: large
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (Large: 4vCPU/8Gi)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner Large (Action 3: 4vCPU/8Gi) - Compilation" \
+              --tag-list "gke,kubernetes,ci-research,large,action-3" \
+              --request-concurrency "50" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "4" \
+              --kubernetes-pod-cpu-limit "4" \
+              --kubernetes-pod-memory-request "8Gi" \
+              --kubernetes-pod-memory-limit "8Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ubuntu:22.04"
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-tokens
+              key: token-large
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
+---
+# ProjectA runner (legacy, uses separate secret)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-projecta
+  namespace: gitlab-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-projecta
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-projecta
+        runner-type: projecta
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (ProjectA)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner ProjectA - rhassanein-4f056fd9" \
+              --tag-list "gke,kubernetes,ci-research,small" \
+              --request-concurrency "50" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "1" \
+              --kubernetes-pod-cpu-limit "1" \
+              --kubernetes-pod-memory-request "2Gi" \
+              --kubernetes-pod-memory-limit "2Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ruby:3.1"
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-secret-projecta
+              key: runner-registration-token
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
+---
+# Old GitLab runner (legacy, uses separate secret)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner-oldgitlab
+  namespace: gitlab-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner-oldgitlab
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner-oldgitlab
+        runner-type: oldgitlab
+    spec:
+      serviceAccountName: gitlab-runner
+      containers:
+      - name: gitlab-runner
+        image: gitlab/gitlab-runner:latest
+        imagePullPolicy: Always
+        command: ["/bin/bash"]
+        args:
+          - -c
+          - |
+            echo "Copying base config to writable location..."
+            cp /etc/gitlab-runner-template/config.toml /etc/gitlab-runner/config.toml
+            chmod 600 /etc/gitlab-runner/config.toml
+
+            echo "Starting GitLab Runner registration (Old GitLab)..."
+            gitlab-runner register \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "${REGISTRATION_TOKEN}" \
+              --executor "kubernetes" \
+              --description "GKE Runner Old GitLab - rhassanein-4f056fd9" \
+              --tag-list "gke,kubernetes,ci-research,gitlab-org" \
+              --request-concurrency "100" \
+              --kubernetes-namespace "gitlab-runner" \
+              --kubernetes-poll-timeout "600" \
+              --kubernetes-pod-cpu-request "2" \
+              --kubernetes-pod-cpu-limit "2" \
+              --kubernetes-pod-memory-request "8Gi" \
+              --kubernetes-pod-memory-limit "8Gi" \
+              --kubernetes-service-account "gitlab-runner" \
+              --kubernetes-pull-policy "if-not-present" \
+              --kubernetes-image "ruby:3.1"
+
+            python3 /etc/gitlab-runner-template/patch-cache.py
+
+            echo "Registration complete. Starting runner..."
+            gitlab-runner run --user=gitlab-runner --working-directory=/home/gitlab-runner
+        env:
+        - name: REGISTRATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-runner-secret-oldgitlab
+              key: runner-registration-token
+        - name: KUBERNETES_NAMESPACE
+          value: gitlab-runner
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner-template
+        - name: runner-config
+          mountPath: /etc/gitlab-runner
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        livenessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command: ["/bin/bash", "-c", "gitlab-runner verify 2>&1 | grep -q 'is valid'"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: gitlab-runner-config
+      - name: runner-config
+        emptyDir: {}
