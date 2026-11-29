@@ -30,6 +30,7 @@ All training, evaluation, and analysis run from Jupyter notebooks under
 | `01_condition_comparison.ipynb` | Cross-condition comparison (duration, utilisation, allocation) of A/B/C across the experiment runs, configurable per dataset/run_id. |
 | `02_dissertation_figures.ipynb` | Regenerates the dissertation's Figures 6-12 and every statistic reported in Chapter 5 (Shapiro-Wilk, Wilcoxon/paired t, bootstrap CIs, Bonferroni). |
 | `03_grouping_strategies.ipynb` | The Secondary Q1 analysis: compares four job-grouping keys on cold-start coverage, dispersion, and a time-ordered prediction backtest. |
+| `06_effect_sizes.ipynb` | Added after submission for the journal manuscript: matched-pairs rank-biserial correlation and Vargha–Delaney A12 for every pairwise comparison in `02_dissertation_figures.ipynb` (Supplementary Table S2). Writes `results/effect_sizes_*.csv`. |
 
 ```bash
 cd rl-model

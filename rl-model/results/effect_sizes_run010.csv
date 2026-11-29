@@ -1,0 +1,13 @@
+metric,pair,n,non_tied,r_rank_biserial,A12,magnitude
+success rate,A vs B,23,3,,,not computable (3 non-tied jobs)
+success rate,A vs C,23,0,,,all ties
+success rate,B vs C,23,3,,,not computable (3 non-tied jobs)
+memory utilisation,A vs B,23,23,1.0,0.998,large
+memory utilisation,A vs C,23,23,0.978,0.974,large
+memory utilisation,B vs C,23,23,-0.993,0.051,large
+CPU utilisation,A vs B,23,23,1.0,1.0,large
+CPU utilisation,A vs C,23,23,1.0,0.888,large
+CPU utilisation,B vs C,23,23,-1.0,0.002,large
+duration (s),A vs B,23,23,1.0,0.75,large
+duration (s),A vs C,23,23,1.0,0.605,small
+duration (s),B vs C,23,23,-1.0,0.306,medium

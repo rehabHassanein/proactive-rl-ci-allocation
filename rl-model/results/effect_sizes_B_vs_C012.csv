@@ -1,0 +1,5 @@
+metric,pair,n,non_tied,r_rank_biserial,A12,magnitude
+duration (s),B vs C (012),23,23,-0.978,0.318,medium
+allocated memory (bytes),B vs C (012),23,23,-0.478,0.171,large
+memory utilisation,B vs C (012),23,23,-0.638,0.268,large
+allocated CPU,B vs C (012),23,23,0.993,0.955,large
